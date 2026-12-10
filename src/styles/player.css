@@ -71,6 +71,17 @@ body {
     z-index: 1;
 }
 
+/* Snail marker lane: snail drawn at its exact position above the probability cells */
+.snail-lane { position: relative; height: 60px; }
+.snail-marker { position: absolute; bottom: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: auto; }
+.snail-marker-art { position: relative; display: block; width: 56px; height: 35px; }
+.snail-marker.facing-left .snail-marker-art { transform: scaleX(-1); }
+.snail-icon { display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
+.snail-rider { position: absolute; left: 8px; bottom: 22px; width: 36px; height: 36px; display: block; z-index: 1; }
+.snail-rider img { width: 52px; height: 52px; margin: -8px; image-rendering: pixelated; }
+.snail-rider-speed { position: absolute; right: -4px; bottom: 0; font-size: 11px; filter: drop-shadow(0 0 1px #000); }
+.snail-marker-pct { position: absolute; bottom: 6px; left: calc(100% + 3px); font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; white-space: nowrap; }
+
 .snail-takeover {
     font-size: 9px;
     font-weight: 400;
@@ -1190,14 +1201,18 @@ body {
 .piece-gold .piece-head { border-color: #d4891f; }
 .piece-own { color: #fff; }
 .piece-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-bottom: 3px; }
-.piece-slot { position: relative; height: 36px; display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: 4px; background: rgba(255,255,255,0.04); }
-.piece-slot.current { background: rgba(255,255,255,0.14); box-shadow: inset 0 0 0 2px #fff; }
-.piece-ghost { opacity: 0.4; display: flex; }
+.piece-slot { position: relative; height: 42px; display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: 4px; background: rgba(255,255,255,0.04); }
+.piece-slot.current { background: rgba(255,255,255,0.16); }
+.piece-ghost { opacity: 0.55; display: flex; transition: opacity .12s, transform .12s; }
+.piece-slot.up:hover, .piece-slot.down:hover, .piece-slot.flat:hover { background: rgba(255,255,255,0.1); }
+.piece-slot:hover .piece-ghost { opacity: 1; transform: scale(1.15); }
+.piece-slot:hover .piece-delta { font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .piece-ghost { transition: none; } .piece-slot:hover .piece-ghost { transform: none; } }
 .piece-sprite { position: relative; display: inline-block; flex-shrink: 0; }
 .piece-sprite img { image-rendering: pixelated; display: block; }
 .piece-badge { position: absolute; line-height: 1; }
-.piece-speed { right: -4px; bottom: -3px; font-size: 10px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
-.piece-berry { left: -1px; bottom: 0; width: 7px; height: 7px; border-radius: 50%; background: #a855f7; box-shadow: 0 0 0 1px #111; }
+.piece-speed { right: -4px; bottom: -3px; font-size: 11px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.piece-berry { left: -1px; bottom: 1px; width: 8px; height: 8px; border-radius: 50%; background: #a855f7; box-shadow: 0 0 0 1px #111; }
 .piece-delta { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: #ddd; }
 .piece-bar { position: absolute; left: 4px; right: 4px; bottom: 2px; height: 2px; background: rgba(255,255,255,0.06); border-radius: 1px; }
 .piece-bar span { display: block; height: 100%; border-radius: 1px; }

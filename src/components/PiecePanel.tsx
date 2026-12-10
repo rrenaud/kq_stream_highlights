@@ -22,6 +22,7 @@ const SLOTS: [boolean, boolean, boolean][] = [
     [false, true, false], [true, true, false],
 ];
 const SLOT_LABEL = ['drone', 'drone with berry', 'speed drone', 'warrior', 'speed warrior'];
+const ZOOM = 1.45; // sprite art occupies ~2/3 of its icon box
 const FULL_PTS = 15; // bar reaches full width at ±15 points
 
 // Slots reachable in one event: pick up a berry, use a gate (spends the
@@ -42,11 +43,13 @@ function currentSlot(code: number): number {
     return berry ? 1 : 0;
 }
 
-function Sprite({ team, char, speed, wings, berry, size = 28 }:
+function Sprite({ team, char, speed, wings, berry, size = 32 }:
     { team: 'blue' | 'gold'; char: string; speed: boolean; wings: boolean; berry: boolean; size?: number }) {
     return (
         <span class="piece-sprite" style={`width:${size}px;height:${size}px`}>
-            <img src={`sprites/${team}-${wings ? 'warrior' : 'drone'}-${char}.svg`} width={size} height={size} />
+            {/* The sprite art fills only the middle of its 48-unit viewBox: draw it larger, centred, unclipped. */}
+            <img src={`sprites/${team}-${wings ? 'warrior' : 'drone'}-${char}.svg`} width={size * ZOOM} height={size * ZOOM}
+                style={`margin:${-size * (ZOOM - 1) / 2}px`} />
             {speed ? <span class="piece-badge piece-speed">{'⚡'}</span> : null}
             {berry ? <span class="piece-badge piece-berry" /> : null}
         </span>
@@ -93,7 +96,7 @@ export function PiecePanel({ ch, currentTime }: PiecePanelProps) {
                 return (
                     <div key={si} class={`piece-slot ${cls}`}
                         title={`If ${teamName} ${CHAR_LABEL[wi]} were a ${sdBerry ? 'speed drone with berry' : SLOT_LABEL[si]}: ${(own * 100).toFixed(0)}% → ${(after * 100).toFixed(0)}% (${fmt(d)} pts)`}>
-                        <span class="piece-ghost"><Sprite team={team} char={char} speed={speed || sdBerry} wings={wings} berry={berry} size={20} /></span>
+                        <span class="piece-ghost"><Sprite team={team} char={char} speed={speed || sdBerry} wings={wings} berry={berry} size={24} /></span>
                         <span class="piece-delta">{fmt(d)}</span>
                         <span class="piece-bar"><span style={`width:${(frac * 100).toFixed(0)}%`} /></span>
                     </div>

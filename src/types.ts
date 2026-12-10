@@ -42,7 +42,9 @@ export interface ModelTimelinePoint extends TimelinePoint {
     bg?: (number | null)[];
     bc?: [number, number];
     bd?: [number[], number[]];  // per-team berry deltas [blue, gold]
-    sx?: number;
+    sx?: number;      // snail pixel x (screen frame) at this event
+    sv?: number;      // snail velocity px/s (screen frame), absent when idle
+    sr?: number;      // pid riding the snail, absent when none
     sp?: number[];    // 12 probabilities at each discrete snail position
     sc?: number;      // current snail position index (0-11)
     st?: number;      // takeover probability (opponent takes snail)
