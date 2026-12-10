@@ -15,7 +15,7 @@ from tournament_api import (
 from tournament_video import fetch_tournament_videos, TournamentVideo
 from hivemind_api import fetch_game_events
 from chapter_utils import collect_users_for_games, build_output_data
-from generate_chapters import (
+from chapter_utils import (
     extract_queen_kills,
     extract_kill_events,
     extract_win_prob_timeline,

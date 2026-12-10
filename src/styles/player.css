@@ -78,6 +78,126 @@ body {
     margin-left: 2px;
 }
 
+/* Formation panel — counterfactual formation grids */
+.formation-panel {
+    display: flex;
+    gap: 12px;
+    margin-top: 4px;
+}
+
+.formation-grid-team {
+    flex: 1;
+}
+
+.formation-grid-header {
+    margin-bottom: 2px;
+}
+
+.formation-grid-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #ccc;
+}
+
+.formation-grid {
+    display: grid;
+    grid-template-columns: auto repeat(5, 1fr);
+    gap: 1px;
+}
+
+.formation-grid-corner {
+    /* empty top-left corner */
+}
+
+.formation-grid-col-header {
+    text-align: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: #888;
+    padding: 1px 0;
+}
+
+.formation-grid-row-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: #888;
+    padding: 0 4px 0 0;
+    display: flex;
+    align-items: center;
+}
+
+.formation-cell {
+    position: relative;
+    text-align: left;
+    vertical-align: top;
+    font-size: 10px;
+    font-weight: 600;
+    color: #fff;
+    padding: 2px;
+    min-width: 36px;
+    min-height: 36px;
+    border-radius: 2px;
+    transition: background 0.3s;
+    text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
+.formation-cell.current {
+    outline: 2px solid #fff;
+    outline-offset: -1px;
+    z-index: 1;
+}
+
+.formation-cell.neighbor {
+    opacity: 0.9;
+}
+
+.formation-cell.delta-positive {
+    background: rgba(80, 200, 120, 0.3);
+    color: #6fdf8f;
+}
+
+.formation-cell.delta-negative {
+    background: rgba(233, 69, 96, 0.3);
+    color: #f08090;
+}
+
+.formation-cell.empty {
+    background: rgba(255, 255, 255, 0.05);
+    color: transparent;
+}
+
+.formation-cell-content {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.formation-pct {
+    position: absolute;
+    top: 1px;
+    left: 2px;
+    font-size: 10px;
+    line-height: 1;
+    text-shadow: 0 0 3px #000, 0 0 3px #000;
+    z-index: 2;
+}
+
+.formation-chars {
+    display: flex;
+    justify-content: center;
+}
+
+.formation-chars .formation-char-icon + .formation-char-icon {
+    margin-left: -12px;
+}
+
+.formation-char-icon {
+    width: 32px;
+    height: 32px;
+    image-rendering: pixelated;
+}
+
 .controls {
     display: flex;
     align-items: center;
@@ -819,3 +939,271 @@ body {
         display: none !important;
     }
 }
+
+/* Why panel — EBM additive contributions (components/WhyPanel.tsx) */
+.why-tabs {
+    display: flex;
+    gap: 2px;
+    margin-top: 8px;
+}
+
+.why-tabs button {
+    background: #242424;
+    color: #888;
+    border: none;
+    border-radius: 3px 3px 0 0;
+    padding: 3px 12px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.why-tabs button.active {
+    background: #2a2a2a;
+    color: #eee;
+    font-weight: 600;
+}
+
+.why-panel {
+    position: relative;
+    background: #202020;
+    border-radius: 0 4px 4px 4px;
+    padding: 10px 12px 12px;
+}
+
+.why-idle {
+    color: #777;
+    font-size: 12px;
+}
+
+.why-head {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 8px;
+}
+
+.why-headline {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.why-hero {
+    font-size: 26px;
+    font-weight: 600;
+    color: #eee;
+}
+
+.why-hero-label {
+    font-size: 12px;
+    color: #aaa;
+}
+
+.why-sub {
+    font-size: 11px;
+    color: #777;
+    line-height: 1.35;
+}
+
+.why-grid {
+    display: grid;
+    grid-template-columns: 120px minmax(140px, 1fr) 44px minmax(200px, 2fr);
+    column-gap: 10px;
+    row-gap: 3px;
+    align-items: center;
+}
+
+.why-colhead {
+    font-size: 10px;
+    color: #777;
+    padding-bottom: 2px;
+}
+
+.why-col-bar {
+    display: flex;
+    justify-content: space-between;
+}
+
+.why-col-val {
+    text-align: center;
+}
+
+.why-label {
+    font-size: 12px;
+    color: #bbb;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.why-total {
+    color: #eee;
+    font-weight: 600;
+}
+
+.why-label.why-total {
+    border-top: 1px solid #333;
+    padding-top: 3px;
+}
+
+.why-bar {
+    position: relative;
+    display: flex;
+    height: 16px;
+}
+
+.why-bar-half {
+    flex: 1;
+    display: flex;
+    background: #1a1a1a;
+}
+
+.why-bar-left {
+    justify-content: flex-end;
+    border-radius: 3px 0 0 3px;
+}
+
+.why-bar-right {
+    justify-content: flex-start;
+    border-radius: 0 3px 3px 0;
+}
+
+.why-fill {
+    height: 100%;
+    transition: width 0.25s;
+}
+
+.why-bar-left .why-fill {
+    border-radius: 4px 0 0 4px;
+}
+
+.why-bar-right .why-fill {
+    border-radius: 0 4px 4px 0;
+}
+
+.why-spine {
+    position: absolute;
+    left: 50%;
+    top: -1px;
+    bottom: -1px;
+    width: 1px;
+    background: #666;
+}
+
+.why-ghost {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    width: 2px;
+    margin-left: -1px;
+    background: #ddd;
+    opacity: 0.55;
+    border-radius: 1px;
+}
+
+.why-val {
+    font-size: 12px;
+    color: #ddd;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.why-val-team {
+    color: #888;
+    font-size: 10px;
+}
+
+.why-val-zero {
+    color: #555;
+}
+
+.why-lane {
+    height: 26px;
+    cursor: pointer;
+}
+
+.why-lane svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    background: #1a1a1a;
+    border-radius: 3px;
+}
+
+.why-tooltip {
+    position: absolute;
+    top: 46px;
+    transform: translateX(12px);
+    background: #111;
+    border: 1px solid #333;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 11px;
+    color: #ddd;
+    pointer-events: none;
+    z-index: 10;
+    min-width: 170px;
+}
+
+.why-tooltip-left {
+    transform: translateX(calc(-100% - 12px));
+}
+
+.why-tt-time {
+    color: #aaa;
+    margin-bottom: 4px;
+}
+
+.why-tt-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.why-tt-swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+}
+
+.why-tt-label {
+    flex: 1;
+}
+
+.why-tt-val {
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+    .why-panel, .why-tabs {
+        display: none !important;
+    }
+}
+
+/* Piece panel — per-worker form ladder (drone, +berry, speed, warrior, speed warrior) */
+.piece-panel { display: flex; gap: 12px; margin-top: 6px; }
+.piece-team { flex: 1; min-width: 0; }
+.piece-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: #ccc; padding: 0 2px 2px; margin-bottom: 3px; border-bottom: 2px solid; }
+.piece-blue .piece-head { border-color: #3b82f6; }
+.piece-gold .piece-head { border-color: #d4891f; }
+.piece-own { color: #fff; }
+.piece-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-bottom: 3px; }
+.piece-slot { position: relative; height: 36px; display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: 4px; background: rgba(255,255,255,0.04); }
+.piece-slot.current { background: rgba(255,255,255,0.14); box-shadow: inset 0 0 0 2px #fff; }
+.piece-ghost { opacity: 0.4; display: flex; }
+.piece-sprite { position: relative; display: inline-block; flex-shrink: 0; }
+.piece-sprite img { image-rendering: pixelated; display: block; }
+.piece-badge { position: absolute; line-height: 1; }
+.piece-speed { right: -4px; bottom: -3px; font-size: 10px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.piece-berry { left: -1px; bottom: 0; width: 7px; height: 7px; border-radius: 50%; background: #a855f7; box-shadow: 0 0 0 1px #111; }
+.piece-delta { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: #ddd; }
+.piece-bar { position: absolute; left: 4px; right: 4px; bottom: 2px; height: 2px; background: rgba(255,255,255,0.06); border-radius: 1px; }
+.piece-bar span { display: block; height: 100%; border-radius: 1px; }
+.piece-slot.up .piece-bar span { background: #4ade80; }
+.piece-slot.down .piece-bar span { background: #f87171; }
+.piece-slot.up .piece-delta { color: #86efac; }
+.piece-slot.down .piece-delta { color: #fca5a5; }
+.piece-slot.flat .piece-delta { color: #666; }
+.piece-slot.empty { background: rgba(255,255,255,0.015); }

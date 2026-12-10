@@ -46,6 +46,11 @@ export interface ModelTimelinePoint extends TimelinePoint {
     sp?: number[];    // 12 probabilities at each discrete snail position
     sc?: number;      // current snail position index (0-11)
     st?: number;      // takeover probability (opponent takes snail)
+    fp?: number[];        // 70 formation probs (35 blue sweep + 35 gold sweep)
+    fi?: [number, number]; // current formation index [blue, gold]
+    pw?: number[][];      // per-worker form code [team][stripes,abs,skulls,checks]: speed|wings<<1|berry<<2
+    pf?: (number | null)[][][]; // per-worker P(blue) as [drone, drone+berry, speed drone, warrior, speed warrior, speed drone+berry]
+    x?: Record<string, number>; // EBM logit contributions by group (Blue-positive)
 }
 
 export interface VideoSource {

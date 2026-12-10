@@ -18,13 +18,12 @@ import {
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 
 import { MapOverlay } from './MapOverlay';
-import { EggGrid } from './EggGrid';
-import { BerryGrid } from './BerryGrid';
-import { ContributionBars } from './ContributionBars';
 import { ChapterList } from './ChapterList';
 import { HighlightDebug } from './HighlightDebug';
 import { KeyboardHints } from './KeyboardHints';
 import { SnailBar } from './SnailBar';
+import { PiecePanel } from './PiecePanel';
+import { WhyPanel } from './WhyPanel';
 
 function formatRelativeTime(dateStr: string): string {
     const diff = Date.now() - new Date(dateStr).getTime();
@@ -177,7 +176,7 @@ export function App() {
         setupYouTubeAPI({ onReady: onPlayerReady, onStateChange: onPlayerStateChange });
 
         const urlParams = new URLSearchParams(window.location.search);
-        const chaptersUrl = urlParams.get('chapters') || 'chapters/tournaments/842.json';
+        const chaptersUrl = urlParams.get('chapters') || 'chapters/league_nights/sf-2026-02-24.json.gz';
         fetchJSON<ChapterData>(chaptersUrl)
             .then(result => {
                 dataLastModified.value = result.lastModified;
@@ -464,15 +463,11 @@ export function App() {
                                 ) : null}
                             </div>
                             <SnailBar ch={_ch} currentTime={_ct} flipForGold={_ffg} chapterData={_cd} />
+                            <PiecePanel ch={_ch} currentTime={_ct} />
                         </div>
                     </div>
 
-                    <div class="cf-grids-row">
-                        <EggGrid ch={_ch} currentTime={_ct} flipForGold={_ffg} />
-                        <BerryGrid ch={_ch} currentTime={_ct} flipForGold={_ffg} />
-                    </div>
-
-                    <ContributionBars ch={_ch} currentTime={_ct} flipForGold={_ffg} chapterData={_cd} />
+                    <WhyPanel ch={_ch} currentTime={_ct} flipForGold={_ffg} chapterData={_cd} onSeek={handleSeek} />
 
                     <KeyboardHints />
 

@@ -26,7 +26,7 @@ KQUITY_DIR = Path.home() / 'KQuity'
 sys.path.insert(0, str(KQUITY_DIR))
 
 from export_predictions import _vectorize_game_wrapper, _predict_and_assemble
-import lightgbm as lgb
+from ebm_model import load_win_model
 
 
 CACHE_DIR = Path(__file__).parent / 'cache' / 'game_events'
@@ -62,12 +62,16 @@ def main():
         description='Run KQuity predictions on chapter games')
     parser.add_argument('chapters', help='Path to chapter JSON file')
     parser.add_argument('--model', default=str(DEFAULT_MODEL),
-                        help='Path to LightGBM model')
+                        help='Path to LightGBM .mdl or EBM .ebm.pkl model')
     parser.add_argument('--name', default='model',
                         help='Model name for the timeline key')
     parser.add_argument('--no-counterfactuals', dest='counterfactuals',
                         action='store_false', default=True,
                         help='Disable counterfactual computation')
+    parser.add_argument('--contributions', choices=['groups', 'terms', 'none'],
+                        default='groups',
+                        help='EBM only: per-point logit contributions ("x"), '
+                             'used by the Why panel (default: groups)')
     args = parser.parse_args()
 
     # Load chapter data (support both .json and .json.gz)
@@ -85,7 +89,9 @@ def main():
 
     # Load model
     print(f"Loading model from {args.model}...")
-    model = lgb.Booster(model_file=args.model)
+    model = load_win_model(args.model)
+    contributions = (args.contributions if hasattr(model, 'contributions')
+                     and args.contributions != 'none' else None)
 
     # Phase 1: Load events and vectorize in parallel (CPU-bound)
     work_items = []
@@ -113,7 +119,7 @@ def main():
             missing += 1
             continue
 
-        preds, gol = _predict_and_assemble(vec_data, model)
+        preds, gol = _predict_and_assemble(vec_data, model, contributions)
         results[str(game_id)] = preds
         gold_on_left_map[str(game_id)] = gol
         n_cf = sum(1 for p in preds if 'c' in p) if args.counterfactuals else 0
@@ -141,9 +147,9 @@ def main():
                 't': round(pt['t'] + video_offset, 2),
                 'p': pt['p'],
             }
-            for key in ('c', 'sx', 'eg', 'ee', 'bg', 'bc', 'bd', 'sp', 'sc', 'st'):
-                if key in pt:
-                    entry[key] = pt[key]
+            for key, val in pt.items():
+                if key not in ('t', 'p'):
+                    entry[key] = val
             timeline.append(entry)
 
         ch['model_timelines'] = {args.name: timeline}
