@@ -6,7 +6,7 @@ import { formatTime, getUserPositionInChapter, perspectiveDelta } from '../utils
 import { findChapterAtTime, jumpToChapter, prevChapter, nextChapter, prevSet, nextSet, nextQueenKill, prevQueenKill } from '../navigation';
 import { computePlayerHighlights, nextHighlight, prevHighlight, checkHighlightAutoAdvance } from '../highlights';
 import { setupYouTubeAPI, initializePlayer } from '../youtube';
-import { getCurrentTime, seekTo, togglePlayPause } from '../state';
+import { getCurrentTime, seekTo, togglePlayPause, startPlayback, displayTime, onPlaybackStarted, playbackBlocked, autoMuted } from '../state';
 import { createCalibrationState, getSpeedGates, handleCalibrationClick } from '../calibration';
 import {
     ytPlayer, chapters, queenKills, currentChapterIndex, currentTime,
@@ -162,6 +162,7 @@ export function App() {
 
     function onPlayerStateChange(event: YT.OnStateChangeEvent) {
         if (event.data === YT.PlayerState.PLAYING) {
+            onPlaybackStarted();
             setPlayPauseText('\u23F8 Pause');
         } else {
             setPlayPauseText('\u25B6 Play');
@@ -191,8 +192,9 @@ export function App() {
             const player = ytPlayer.value;
             if (!player || !player.getCurrentTime) return;
 
-            const t = player.getCurrentTime();
+            const t = displayTime(player);
             currentTime.value = t;
+            if (autoMuted.value && player.isMuted && !player.isMuted()) autoMuted.value = false;
 
             // Update chapter index
             const newIndex = findChapterAtTime(chapters.value, t);
@@ -264,7 +266,7 @@ export function App() {
 
             lastHighlightIndex.value = startIdx;
             seekTo(playerHighlights.value[startIdx].time - HIGHLIGHT_SEEK_BUFFER);
-            if (ytPlayer.value) ytPlayer.value.playVideo();
+            startPlayback();
         }
     }
 
@@ -320,7 +322,7 @@ export function App() {
             }
         }
         seekTo(time);
-        if (ytPlayer.value) ytPlayer.value.playVideo();
+        startPlayback();
     }
 
     function handleSeek(time: number, videoSource?: string) {
@@ -445,6 +447,13 @@ export function App() {
                         <div class="video-and-snail">
                             <div class="video-wrapper">
                                 <div id="player"></div>
+                                {playbackBlocked.value && (
+                                    <div class="play-hint">Your browser blocked autoplay. Click the video once to start it; after that the timeline and buttons will play it.</div>
+                                )}
+                                {autoMuted.value && !playbackBlocked.value && (
+                                    <button class="play-hint muted" onClick={() => { const p = ytPlayer.value; if (p) { p.unMute(); autoMuted.value = false; } }}
+                                        title="The video was muted so the browser would let it start">{'\u{1F507}'} Muted to autoplay. Click to unmute</button>
+                                )}
                                 {calibrating ? (
                                     <div
                                         ref={overlayRef}

@@ -1220,3 +1220,9 @@ body {
 .egg-item.up .piece-delta { color: #86efac; }
 .egg-item.down .piece-delta { color: #fca5a5; }
 .egg-item.flat .piece-delta { color: #666; }
+
+/* Autoplay-blocked hints over the video */
+.play-hint { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5; max-width: 80%;
+    background: rgba(0,0,0,0.82); color: #fff; font-size: 13px; padding: 6px 12px; border-radius: 6px;
+    border: 1px solid #555; pointer-events: none; text-align: center; }
+.play-hint.muted { pointer-events: auto; cursor: pointer; font-family: inherit; }

@@ -60,9 +60,51 @@ export function getDuration(): number {
     return p && p.getDuration ? p.getDuration() : 0;
 }
 
+// Browsers block a YouTube embed from starting until the page (or the video) has been
+// interacted with. Until it starts, getCurrentTime() can sit at the old position, so we
+// remember the last seek and show it, retry muted (muted autoplay is always allowed),
+// and if that also fails, ask the user to click the video once.
+export const playbackBlocked = signal(false);   // show "click the video" hint
+export const autoMuted = signal(false);          // we muted it so it could start
+let pendingSeek: number | null = null;
+
+const notStarted = (p: YT.Player) => {
+    const st = p.getPlayerState();
+    return st === -1 || st === 5;  // unstarted / cued
+};
+
+/** Time to show: the pending seek target while the player hasn't started yet. */
+export function displayTime(p: YT.Player): number {
+    if (pendingSeek !== null && notStarted(p)) return pendingSeek;
+    return p.getCurrentTime();
+}
+
+export function onPlaybackStarted(): void {
+    pendingSeek = null;
+    playbackBlocked.value = false;
+}
+
 export function seekTo(seconds: number): void {
     const p = ytPlayer.value;
-    if (p && p.seekTo) p.seekTo(seconds, true);
+    if (!p || !p.seekTo) return;
+    p.seekTo(seconds, true);
+    if (notStarted(p)) {
+        pendingSeek = seconds;
+        currentTime.value = seconds;
+    }
+}
+
+/** playVideo(), retrying muted if the browser blocks it, then hinting a click. */
+export function startPlayback(p: YT.Player | null = ytPlayer.value): void {
+    if (!p) return;
+    p.playVideo();
+    setTimeout(() => {
+        if (!notStarted(p)) return;
+        p.mute();
+        autoMuted.value = true;
+        p.playVideo();
+        setTimeout(() => { if (notStarted(p)) playbackBlocked.value = true; }, 1500);
+    }, 1200);
 }
 
 export function togglePlayPause(): void {
@@ -72,6 +114,6 @@ export function togglePlayPause(): void {
     if (playerState === YT.PlayerState.PLAYING) {
         p.pauseVideo();
     } else {
-        p.playVideo();
+        startPlayback(p);
     }
 }

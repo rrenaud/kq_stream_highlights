@@ -1,4 +1,4 @@
-import { getCurrentTime, seekTo, chapters, queenKills, currentChapterIndex, lastQueenKillIndex, ytPlayer, videos, currentVideoSource, videoId } from './state';
+import { getCurrentTime, seekTo, chapters, queenKills, currentChapterIndex, lastQueenKillIndex, ytPlayer, videos, currentVideoSource, videoId, startPlayback } from './state';
 import type { Chapter } from './types';
 
 export function findChapterAtTime(chapterList: Chapter[], time: number): number {
@@ -39,7 +39,7 @@ export function jumpToChapter(index: number): void {
     seekTo(targetTime);
     currentChapterIndex.value = index;
     const p = ytPlayer.value;
-    if (p) p.playVideo();
+    startPlayback(p);
 }
 
 export function prevChapter(): void {
@@ -147,7 +147,7 @@ export function nextQueenKill(): void {
         lastQueenKillIndex.value = nextIndex;
         seekTo(qks[nextIndex].time - 1);
         const p = ytPlayer.value;
-        if (p) p.playVideo();
+        startPlayback(p);
     }
 }
 
@@ -164,7 +164,7 @@ export function prevQueenKill(): void {
         if (ct > lastKillTime - 0.5) {
             seekTo(targetTime);
             const p = ytPlayer.value;
-            if (p) p.playVideo();
+            startPlayback(p);
             return;
         }
 
@@ -172,7 +172,7 @@ export function prevQueenKill(): void {
             lastQueenKillIndex.value = lastQueenKillIndex.value - 1;
             seekTo(qks[lastQueenKillIndex.value].time - 1);
             const p = ytPlayer.value;
-            if (p) p.playVideo();
+            startPlayback(p);
             return;
         }
     }
@@ -182,6 +182,6 @@ export function prevQueenKill(): void {
         lastQueenKillIndex.value = idx;
         seekTo(qks[idx].time - 1);
         const p = ytPlayer.value;
-        if (p) p.playVideo();
+        startPlayback(p);
     }
 }

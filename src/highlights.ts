@@ -1,4 +1,4 @@
-import { getCurrentTime, seekTo, chapters, selectedUserId, selectedPosition, playerHighlights, lastHighlightIndex, highlightModeEnabled, ytPlayer, currentVideoSource } from './state';
+import { getCurrentTime, seekTo, chapters, selectedUserId, selectedPosition, playerHighlights, lastHighlightIndex, highlightModeEnabled, ytPlayer, currentVideoSource, startPlayback } from './state';
 import type { Chapter, PlayerHighlight, HighImpactRange, KDStats } from './types';
 import { HIGHLIGHT_SEEK_BUFFER, HIGHLIGHT_PLAY_DURATION } from './constants';
 import { isGoldTeam, perspectiveDelta, getUserPositionInChapter } from './utils';
@@ -225,7 +225,7 @@ export function nextHighlight(): void {
         lastHighlightIndex.value = nextIndex;
         seekTo(highlights[nextIndex].time - HIGHLIGHT_SEEK_BUFFER);
         const p = ytPlayer.value;
-        if (p) p.playVideo();
+        startPlayback(p);
     }
 }
 
@@ -241,7 +241,7 @@ export function prevHighlight(): void {
         if (ct > lastTime - 0.5) {
             seekTo(lastTime - HIGHLIGHT_SEEK_BUFFER);
             const p = ytPlayer.value;
-            if (p) p.playVideo();
+            startPlayback(p);
             return;
         }
 
@@ -249,7 +249,7 @@ export function prevHighlight(): void {
             lastHighlightIndex.value--;
             seekTo(highlights[lastHighlightIndex.value].time - HIGHLIGHT_SEEK_BUFFER);
             const p = ytPlayer.value;
-            if (p) p.playVideo();
+            startPlayback(p);
             return;
         }
     }
@@ -259,7 +259,7 @@ export function prevHighlight(): void {
             lastHighlightIndex.value = i;
             seekTo(highlights[i].time - HIGHLIGHT_SEEK_BUFFER);
             const p = ytPlayer.value;
-            if (p) p.playVideo();
+            startPlayback(p);
             return;
         }
     }

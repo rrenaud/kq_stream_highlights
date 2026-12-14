@@ -4,6 +4,9 @@ declare global {
         class Player {
             constructor(elementId: string, options: PlayerOptions);
             playVideo(): void;
+            mute(): void;
+            unMute(): void;
+            isMuted(): boolean;
             pauseVideo(): void;
             seekTo(seconds: number, allowSeekAhead: boolean): void;
             loadVideoById(videoId: string, startSeconds?: number): void;
