@@ -71,16 +71,15 @@ body {
     z-index: 1;
 }
 
-/* Snail marker lane: snail drawn at its exact position above the probability cells */
-.snail-lane { position: relative; height: 60px; }
-.snail-marker { position: absolute; bottom: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: auto; }
-.snail-marker-art { position: relative; display: block; width: 56px; height: 35px; }
+/* Snail marker: in-game sprite drawn in front of the probability cells at its exact position */
+.snail-bar-row { position: relative; }
+.snail-marker { position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 2; display: flex; align-items: center; pointer-events: auto; }
+.snail-marker-art { display: block; }
 .snail-marker.facing-left .snail-marker-art { transform: scaleX(-1); }
-.snail-icon { display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
-.snail-rider { position: absolute; left: 8px; bottom: 22px; width: 36px; height: 36px; display: block; z-index: 1; }
-.snail-rider img { width: 52px; height: 52px; margin: -8px; image-rendering: pixelated; }
-.snail-rider-speed { position: absolute; right: -4px; bottom: 0; font-size: 11px; filter: drop-shadow(0 0 1px #000); }
-.snail-marker-pct { position: absolute; bottom: 6px; left: calc(100% + 3px); font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; white-space: nowrap; }
+.snail-icon { display: block; width: 31px; height: auto; image-rendering: pixelated; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px rgba(0,0,0,0.8)); }
+.snail-rider-speed { position: absolute; right: -2px; top: -8px; font-size: 12px; line-height: 1; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.snail-marker.facing-left .snail-rider-speed { right: auto; left: -2px; }
+.snail-marker-pct { position: absolute; left: calc(100% + 1px); font-size: 10px; font-weight: 700; color: #fff; background: rgba(0,0,0,0.65); padding: 0 3px; border-radius: 3px; white-space: nowrap; }
 
 .snail-takeover {
     font-size: 9px;
@@ -1196,10 +1195,6 @@ body {
 /* Piece panel — per-worker form ladder (drone, +berry, speed, warrior, speed warrior) */
 .piece-panel { display: flex; gap: 12px; margin-top: 6px; }
 .piece-team { flex: 1; min-width: 0; }
-.piece-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: #ccc; padding: 0 2px 2px; margin-bottom: 3px; border-bottom: 2px solid; }
-.piece-blue .piece-head { border-color: #3b82f6; }
-.piece-gold .piece-head { border-color: #d4891f; }
-.piece-own { color: #fff; }
 .piece-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-bottom: 3px; }
 .piece-slot { position: relative; height: 42px; display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: 4px; background: rgba(255,255,255,0.04); }
 .piece-slot.current { background: rgba(255,255,255,0.16); }
@@ -1214,11 +1209,14 @@ body {
 .piece-speed { right: -4px; bottom: -3px; font-size: 11px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
 .piece-berry { left: -1px; bottom: 1px; width: 8px; height: 8px; border-radius: 50%; background: #a855f7; box-shadow: 0 0 0 1px #111; }
 .piece-delta { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: #ddd; }
-.piece-bar { position: absolute; left: 4px; right: 4px; bottom: 2px; height: 2px; background: rgba(255,255,255,0.06); border-radius: 1px; }
-.piece-bar span { display: block; height: 100%; border-radius: 1px; }
-.piece-slot.up .piece-bar span { background: #4ade80; }
-.piece-slot.down .piece-bar span { background: #f87171; }
 .piece-slot.up .piece-delta { color: #86efac; }
 .piece-slot.down .piece-delta { color: #fca5a5; }
 .piece-slot.flat .piece-delta { color: #666; }
 .piece-slot.empty { background: rgba(255,255,255,0.015); }
+.egg-strip { display: flex; gap: 14px; align-items: center; padding: 0 4px; margin-bottom: 5px; height: 20px; }
+.egg-item { display: inline-flex; align-items: center; gap: 4px; }
+.piece-egg { width: 12px; height: 17px; image-rendering: pixelated; display: block; }
+.egg-item.lost .piece-egg { opacity: 0.2; filter: grayscale(1); }
+.egg-item.up .piece-delta { color: #86efac; }
+.egg-item.down .piece-delta { color: #fca5a5; }
+.egg-item.flat .piece-delta { color: #666; }

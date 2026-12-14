@@ -1,4 +1,4 @@
-import type { Chapter } from '../types';
+import type { Chapter, ModelTimelinePoint } from '../types';
 import { findTimelinePoint } from '../timeline';
 
 // Per-piece ladder: one row per worker, five slots in power order (drone,
@@ -23,7 +23,6 @@ const SLOTS: [boolean, boolean, boolean][] = [
 ];
 const SLOT_LABEL = ['drone', 'drone with berry', 'speed drone', 'warrior', 'speed warrior'];
 const ZOOM = 1.45; // sprite art occupies ~2/3 of its icon box
-const FULL_PTS = 15; // bar reaches full width at ±15 points
 
 // Slots reachable in one event: pick up a berry, use a gate (spends the
 // berry), or die (back to plain drone).
@@ -62,6 +61,33 @@ function fmt(d: number): string {
     return (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1);
 }
 
+/** Queen eggs strip: each remaining egg with the change if the queen dies that many more times
+ *  (eg[blueEggs*3 + goldEggs] = P(blue) at that egg count); lost eggs shown dim. */
+function queenEggs(point: ModelTimelinePoint, ti: number, own: number, teamName: string) {
+    if (!point.eg || !point.ee) return null;
+    const [be, ge] = point.ee;
+    const n = ti === 0 ? be : ge;
+    const items = [];
+    for (let k = 1; k <= 2; k++) {
+        if (k > n) {
+            items.push(<span key={k} class="egg-item lost" title={`${teamName} egg already lost`}><img class="piece-egg" src="sprites/egg.png" /></span>);
+            continue;
+        }
+        const pB = point.eg[ti === 0 ? (be - k) * 3 + ge : be * 3 + (ge - k)];
+        if (pB === null || pB === undefined) continue;
+        const after = ti === 0 ? pB : 1 - pB;
+        const d = after - own;
+        const cls = Math.abs(d) < 0.0005 ? 'flat' : d > 0 ? 'up' : 'down';
+        items.push(
+            <span key={k} class={`egg-item ${cls}`}
+                title={`If ${teamName} queen ${k === 1 ? 'dies' : 'dies twice'}: ${(own * 100).toFixed(0)}% → ${(after * 100).toFixed(0)}% (${fmt(d)} pts)`}>
+                <img class="piece-egg" src="sprites/egg.png" />
+                <span class="piece-delta">{fmt(d)}</span>
+            </span>);
+    }
+    return <div class="egg-strip">{items}</div>;
+}
+
 export function PiecePanel({ ch, currentTime }: PiecePanelProps) {
     if (!ch) return null;
     const point = findTimelinePoint(ch, currentTime, 'pf');
@@ -92,24 +118,20 @@ export function PiecePanel({ ch, currentTime }: PiecePanelProps) {
                 const after = ti === 0 ? pAfter : 1 - pAfter;
                 const d = after - own;
                 const cls = Math.abs(d) < 0.0005 ? 'flat' : d > 0 ? 'up' : 'down';
-                const frac = Math.min(1, Math.abs(d * 100) / FULL_PTS);
                 return (
                     <div key={si} class={`piece-slot ${cls}`}
                         title={`If ${teamName} ${CHAR_LABEL[wi]} were a ${sdBerry ? 'speed drone with berry' : SLOT_LABEL[si]}: ${(own * 100).toFixed(0)}% → ${(after * 100).toFixed(0)}% (${fmt(d)} pts)`}>
                         <span class="piece-ghost"><Sprite team={team} char={char} speed={speed || sdBerry} wings={wings} berry={berry} size={24} /></span>
                         <span class="piece-delta">{fmt(d)}</span>
-                        <span class="piece-bar"><span style={`width:${(frac * 100).toFixed(0)}%`} /></span>
                     </div>
                 );
             });
             return <div key={char} class="piece-row">{cells}</div>;
         });
+        const queenRow = queenEggs(point, ti, own, teamName);
         return (
             <div key={team} class={`piece-team piece-${team}`}>
-                <div class="piece-head">
-                    <span>{teamName}</span>
-                    <span class="piece-own">{(own * 100).toFixed(0)}%</span>
-                </div>
+                {queenRow}
                 {rows}
             </div>
         );

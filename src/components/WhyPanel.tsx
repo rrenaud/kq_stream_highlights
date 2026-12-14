@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { Chapter, ChapterData, ModelTimelinePoint } from '../types';
 import { findClosestPoint } from '../timeline';
-import { formatTime } from '../utils';
+import { formatTime, probToColor } from '../utils';
 import { ContributionBars } from './ContributionBars';
 
 // "Why" view for EBM models: each point's `x` holds additive logit
@@ -9,9 +9,13 @@ import { ContributionBars } from './ContributionBars';
 // Contributions are relative to an even game (50%), because the model is
 // exactly Blue/Gold symmetric.
 
-const BLUE = '#3b82f6';
-const GOLD = '#d4891f';
 const FULL_PTS = 30;      // bar/lane scale in points from 50%, fixed so bars never rescale
+// Same blue/gold gradient as the snail bar: color says what win chance that much push alone gives.
+const BLUE = probToColor(1);
+const GOLD = probToColor(0);
+const C_MID = probToColor(0.5);
+const C_BLUE_FULL = probToColor(0.5 + FULL_PTS / 100);
+const C_GOLD_FULL = probToColor(0.5 - FULL_PTS / 100);
 const GHOST_SECONDS = 5;  // tick showing the value this many seconds ago
 
 interface Concept {
@@ -241,6 +245,7 @@ function WhyRow({ label, hint, v, g, lane, timeline, timeToFrac, nowFrac, hoverI
     }
     pathBlue += `L${LANE_W},${mid}Z`;
     pathGold += `L${LANE_W},${mid}Z`;
+    const gradId = `why-grad-${label.replace(/\W+/g, '-')}`;
     const hoverX = hoverIdx >= 0 ? timeToFrac(timeline[hoverIdx].t) * LANE_W : null;
 
     return (
@@ -248,10 +253,10 @@ function WhyRow({ label, hint, v, g, lane, timeline, timeToFrac, nowFrac, hoverI
             <div class={`why-label${total ? ' why-total' : ''}`} title={hint}>{label}</div>
             <div class="why-bar" title={`${label}: ${pts} pts toward ${side === 'blue' ? 'Blue' : 'Gold'}`}>
                 <div class="why-bar-half why-bar-left">
-                    {v > 0 && <div class="why-fill" style={`width:${frac * 100}%;background:${BLUE}`}></div>}
+                    {v > 0 && <div class="why-fill" style={`width:${frac * 100}%;background:linear-gradient(to left, ${C_MID}, ${C_BLUE_FULL}) right / ${100 / Math.max(frac, 0.01)}% 100% no-repeat`}></div>}
                 </div>
                 <div class="why-bar-half why-bar-right">
-                    {v < 0 && <div class="why-fill" style={`width:${frac * 100}%;background:${GOLD}`}></div>}
+                    {v < 0 && <div class="why-fill" style={`width:${frac * 100}%;background:linear-gradient(to right, ${C_MID}, ${C_GOLD_FULL}) left / ${100 / Math.max(frac, 0.01)}% 100% no-repeat`}></div>}
                 </div>
                 {moved && <div class="why-ghost" style={`left:${50 + ghostFrac * 50}%`}
                     title={`${GHOST_SECONDS}s ago`}></div>}
@@ -262,8 +267,15 @@ function WhyRow({ label, hint, v, g, lane, timeline, timeToFrac, nowFrac, hoverI
             </div>
             <div class="why-lane" onMouseMove={onMove} onMouseLeave={onLeave} onClick={onClick}>
                 <svg viewBox={`0 0 ${LANE_W} ${LANE_H}`} preserveAspectRatio="none">
-                    <path d={pathBlue} fill={BLUE} fill-opacity={total ? 0.9 : 0.75} />
-                    <path d={pathGold} fill={GOLD} fill-opacity={total ? 0.9 : 0.75} />
+                    <defs>
+                        <linearGradient id={gradId} gradientUnits="userSpaceOnUse" x1="0" y1={yOf(Infinity)} x2="0" y2={yOf(-Infinity)}>
+                            <stop offset="0" stop-color={C_BLUE_FULL} />
+                            <stop offset="0.5" stop-color={C_MID} />
+                            <stop offset="1" stop-color={C_GOLD_FULL} />
+                        </linearGradient>
+                    </defs>
+                    <path d={pathBlue} fill={`url(#${gradId})`} fill-opacity={total ? 1 : 0.85} />
+                    <path d={pathGold} fill={`url(#${gradId})`} fill-opacity={total ? 1 : 0.85} />
                     <line x1="0" y1={mid} x2={LANE_W} y2={mid} stroke="#3a3a3a" stroke-width="1" vector-effect="non-scaling-stroke" />
                     {hoverX !== null && <line x1={hoverX} y1="0" x2={hoverX} y2={LANE_H} stroke="#aaa" stroke-width="1" vector-effect="non-scaling-stroke" />}
                     <line x1={nowFrac * LANE_W} y1="0" x2={nowFrac * LANE_W} y2={LANE_H} stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke" />

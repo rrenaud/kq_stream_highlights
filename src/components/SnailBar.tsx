@@ -15,32 +15,26 @@ interface SnailBarProps {
 const GRID_LEFT_PX = 60, GRID_RIGHT_PX = 1860;
 const RIDER_CHARS = ['stripes', 'abs', 'skulls', 'checks'];
 
-/** Last point at or before `time` (the snail state in force), plus the next point's time. */
-function floorPoint(ch: Chapter, time: number): [ModelTimelinePoint, number] | null {
+/** Last point at or before `time` (the snail state in force), the next point's time, and the
+ *  last nonzero snail velocity up to then (the snail keeps facing the way it last moved). */
+function floorPoint(ch: Chapter, time: number): [ModelTimelinePoint, number, number] | null {
     if (!ch.model_timelines) return null;
     const tl = Object.values(ch.model_timelines).find(t => t && t.length && t[0].sx !== undefined);
     if (!tl) return null;
     let lo = 0, hi = tl.length - 1;
-    if (time < tl[0].t) return [tl[0], tl[0].t];
+    if (time < tl[0].t) return [tl[0], tl[0].t, 0];
     while (lo < hi) {
         const mid = (lo + hi + 1) >> 1;
         if (tl[mid].t <= time) lo = mid; else hi = mid - 1;
     }
-    return [tl[lo], lo + 1 < tl.length ? tl[lo + 1].t : tl[lo].t + 2];
+    let lastV = 0;
+    for (let i = lo; i >= 0; i--) { if (tl[i].sv) { lastV = tl[i].sv!; break; } }
+    return [tl[lo], lo + 1 < tl.length ? tl[lo + 1].t : tl[lo].t + 2, lastV];
 }
 
-/** Original snail drawing, facing right: shell with spiral, foot, two eye stalks. */
-function SnailIcon({ color }: { color: string }) {
-    return (
-        <svg class="snail-icon" viewBox="0 0 48 30" width="56" height="35">
-            <path d="M2 27 Q4 22 12 22 L40 22 Q46 22 46 27 Z" fill="#c9b99a" />
-            <path d="M38 22 L40 9 M43 22 L46 10" stroke="#c9b99a" stroke-width="2.2" stroke-linecap="round" />
-            <circle cx="40" cy="8" r="2.2" fill="#c9b99a" /><circle cx="46" cy="9" r="2.2" fill="#c9b99a" />
-            <circle cx="22" cy="14" r="11" fill={color} stroke="rgba(0,0,0,0.45)" stroke-width="1.2" />
-            <path d="M22 14 m0 -1.5 a1.5 1.5 0 1 1 -1.5 1.5 a3.5 3.5 0 1 1 3.5 3.5 a6 6 0 1 1 6 -6"
-                fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="1.6" stroke-linecap="round" />
-        </svg>
-    );
+/** In-game snail sprites (56x45, facing right): riderless, or carrying that team's character. */
+function SnailIcon({ rider }: { rider: string | null }) {
+    return <img class="snail-icon" src={`sprites/${rider ? `snail-${rider}` : 'snail'}.png`} alt="" />;
 }
 
 export function SnailBar({ ch, currentTime, flipForGold, chapterData }: SnailBarProps) {
@@ -138,7 +132,7 @@ export function SnailBar({ ch, currentTime, flipForGold, chapterData }: SnailBar
         let lpx = mapInfo.snail_left, rpx = mapInfo.snail_right;
         if (needsFlip) [lpx, rpx] = [1920 - rpx, 1920 - lpx];
         let frac = Math.max(0, Math.min(1, (px - lpx) / (rpx - lpx)));
-        let movingRight = (pt.sv || 0) > 0;
+        let movingRight = fp[2] >= 0;  // faces the way it last moved; right before it has ever moved
         if (flipForGold) { frac = 1 - frac; movingRight = !movingRight; }
         // Local approximation of the win chance at this exact spot: linear between grid cells.
         const gpx = ch.gold_on_left ? px : 1920 - px;
@@ -148,32 +142,22 @@ export function SnailBar({ ch, currentTime, flipForGold, chapterData }: SnailBar
         const pBlue = sp[i0] + (sp[i1] - sp[i0]) * (fi - i0);
         const pShow = flipForGold ? 1 - pBlue : pBlue;
         const rider = pt.sr;
-        let riderImg = null, shell = '#8a8f98';
-        if (rider) {
-            const team = rider % 2 === 0 ? 'blue' : 'gold';
-            const wi = (rider - 3) >> 1;
-            const speed = pt.pw ? (pt.pw[rider % 2][wi] & 1) === 1 : false;
-            shell = team === 'blue' ? '#3b82f6' : '#d4891f';
-            riderImg = (
-                <span class="snail-rider">
-                    <img src={`sprites/${team}-drone-${RIDER_CHARS[wi]}.svg`} width={44} height={44} />
-                    {speed ? <span class="snail-rider-speed">{'\u26a1'}</span> : null}
-                </span>
-            );
-        }
+        const team = rider ? (rider % 2 === 0 ? 'blue' : 'gold') : null;
+        const speed = rider && pt.pw ? (pt.pw[rider % 2][(rider - 3) >> 1] & 1) === 1 : false;
         marker = (
             <div class={`snail-marker${movingRight ? '' : ' facing-left'}`} style={`left:${(frac * 100).toFixed(2)}%`}
-                title={`Snail ${rider ? 'ridden' : 'idle'}: about ${(pShow * 100).toFixed(0)}% here (interpolated between cells)`}>
+                title={`Snail ${team ? `ridden by ${team} ${RIDER_CHARS[((rider ?? 3) - 3) >> 1]}${speed ? ' (speed)' : ''}` : 'idle'}: about ${(pShow * 100).toFixed(0)}% here (interpolated between cells)`}>
                 <span class="snail-marker-pct">{(pShow * 100).toFixed(0)}%</span>
-                <span class="snail-marker-art">{riderImg}<SnailIcon color={shell} /></span>
+                <span class="snail-marker-art"><SnailIcon rider={team ? `${team}-${RIDER_CHARS[((rider ?? 3) - 3) >> 1]}` : null} /></span>
+                {speed ? <span class="snail-rider-speed">{'\u26a1'}</span> : null}
             </div>
         );
     }
 
     return (
         <div class="snail-bar" style={`margin-left:${marginLeft};margin-right:${marginRight};`}>
-            <div class="snail-lane">{marker}</div>
             <div class="snail-bar-row">
+                {marker}
                 {displayProbs.map((p, i) => {
                     const isCurrent = i === displaySc;
                     const pct = (p * 100).toFixed(0);
