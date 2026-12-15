@@ -1,5 +1,7 @@
 import { signal, computed } from '@preact/signals';
 import type { Chapter, ChapterData, FlatQueenKill, PlayerHighlight, PositionId, UserInfo, VideoSource } from './types';
+import type { KQAnnotator } from './wasm/annotator';
+import type { GameRepoClient } from './wasm/kqpClient';
 import { shouldFlipForGold } from './utils';
 
 // Core player state
@@ -35,6 +37,14 @@ export const dataLastModified = signal<string | null>(null);
 export const videos = signal<Record<string, VideoSource>>({});
 export const currentVideoSource = signal<string | null>(null);
 export const cabFilter = signal<string | null>(null);
+
+// In-browser WASM engine & KQP game-index state
+export const wasmAnnotator = signal<KQAnnotator | null>(null);
+export const gameRepo = signal<GameRepoClient | null>(null);
+export const skillEnabled = signal(true);
+export const wasmVersion = signal(0);
+export const wasmStatus = signal<string | null>(null);
+export const activeSourceKey = signal<string>('featured');
 
 // Computed values
 export const currentChapter = computed(() => {

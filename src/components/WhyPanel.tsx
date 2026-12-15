@@ -30,7 +30,7 @@ interface Concept {
 // time-weighted over the KQ50 finals): eggs 30%, snail 23%, berries 20%,
 // pieces 20%, gates 7%. Map & berries left (1%) is not shown, so the rows
 // sum to the Total row only up to that small remainder.
-const CONCEPTS: Concept[] = [
+const BASE_CONCEPTS: Concept[] = [
     { key: 'eggs', label: 'Queen lives', hint: 'Eggs left on each side',
       groups: ['blue_eggs', 'gold_eggs'] },
     { key: 'snail', label: 'Snail', hint: 'Snail position and who is riding it',
@@ -43,6 +43,11 @@ const CONCEPTS: Concept[] = [
       groups: ['maidens'] },
 ];
 
+const SKILL_CONCEPT: Concept = {
+    key: 'skill', label: 'Pregame skill', hint: 'Pre-game player skill ratings (cb56 WASM)',
+    groups: ['skill'],
+};
+
 const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
 /** Percentage points this logit push alone would move an even (50%) game. */
 const ptsFromEven = (z: number) => Math.round(Math.abs(sigmoid(z) - 0.5) * 100);
@@ -50,9 +55,14 @@ const ptsFromEven = (z: number) => Math.round(Math.abs(sigmoid(z) - 0.5) * 100);
 const signedFrac = (z: number) => Math.max(-1, Math.min(1, (sigmoid(z) - 0.5) * 100 / FULL_PTS));
 const clampFrac = (z: number) => Math.abs(signedFrac(z));
 
-function conceptValues(pt: ModelTimelinePoint): number[] {
+function conceptsForTimeline(timeline: ModelTimelinePoint[]): Concept[] {
+    const hasSkill = timeline.some(pt => pt.x && Math.abs(pt.x.skill || 0) > 1e-4);
+    return hasSkill ? [...BASE_CONCEPTS, SKILL_CONCEPT] : BASE_CONCEPTS;
+}
+
+function conceptValues(pt: ModelTimelinePoint, concepts: Concept[]): number[] {
     const x = pt.x || {};
-    return CONCEPTS.map(c => c.groups.reduce((s, g) => s + (x[g] || 0), 0));
+    return concepts.map(c => c.groups.reduce((s, g) => s + (x[g] || 0), 0));
 }
 
 function ebmTimeline(ch: Chapter): ModelTimelinePoint[] | null {
@@ -98,12 +108,17 @@ export function WhyPanel(props: WhyPanelProps) {
     if (currentTime < ch.start_time - 2 || currentTime > ch.end_time + 2) {
         return <div>{tabs}<div class="why-panel why-idle">Why panel: play a game to see what's driving its win probability.</div></div>;
     }
+    const concepts = conceptsForTimeline(timeline);
     const now = findClosestPoint(timeline, Math.max(t0, Math.min(currentTime, t1)))!;
     const ghost = findClosestPoint(timeline, Math.max(t0, Math.min(currentTime, t1) - GHOST_SECONDS))!;
-    const vals = conceptValues(now);
-    const ghostVals = conceptValues(ghost);
-    const totalLogit = Math.log(now.p / (1 - now.p));
-    const ghostLogit = Math.log(ghost.p / (1 - ghost.p));
+    const vals = conceptValues(now, concepts);
+    const ghostVals = conceptValues(ghost, concepts);
+    const safeLogit = (p: number) => {
+        const cp = Math.max(1e-4, Math.min(1 - 1e-4, p));
+        return Math.log(cp / (1 - cp));
+    };
+    const totalLogit = safeLogit(now.p);
+    const ghostLogit = safeLogit(ghost.p);
 
     const persp = flipForGold ? 'gold' : 'blue';
     const pPersp = flipForGold ? 1 - now.p : now.p;
@@ -112,7 +127,7 @@ export function WhyPanel(props: WhyPanelProps) {
     // Precompute lane series once per timeline (cached on the chapter object).
     const cache = ch as unknown as { _whySeries?: { tl: ModelTimelinePoint[], v: number[][] } };
     if (!cache._whySeries || cache._whySeries.tl !== timeline) {
-        cache._whySeries = { tl: timeline, v: timeline.map(conceptValues) };
+        cache._whySeries = { tl: timeline, v: timeline.map(pt => conceptValues(pt, concepts)) };
     }
     const series = cache._whySeries.v;
 
@@ -133,12 +148,12 @@ export function WhyPanel(props: WhyPanelProps) {
     };
 
     const rows = [
-        ...CONCEPTS.map((c, i) => ({
+        ...concepts.map((c, i) => ({
             key: c.key, label: c.label, hint: c.hint, v: vals[i], g: ghostVals[i],
             lane: series.map(s => s[i]), total: false,
         })),
     ];
-    const totalLane = timeline.map(pt => Math.log(pt.p / (1 - pt.p)));
+    const totalLane = timeline.map(pt => safeLogit(pt.p));
 
     return (
         <div>
@@ -185,7 +200,7 @@ export function WhyPanel(props: WhyPanelProps) {
                 {hoverPt && hoverIdx >= 0 && (
                     <div class={`why-tooltip${hover!.x > 420 ? ' why-tooltip-left' : ''}`} style={`left:${hover!.x}px`}>
                         <div class="why-tt-time">{formatTime(hoverPt.t - ch.start_time)} into game {'·'} Blue {Math.round(hoverPt.p * 100)}%</div>
-                        {CONCEPTS.map((c, i) => {
+                        {concepts.map((c, i) => {
                             const v = series[hoverIdx][i];
                             if (ptsFromEven(v) < 1) return null;
                             return (

@@ -14,7 +14,12 @@ import {
     playerHighlights, playerHighlightCount, playerLowlightCount, lastHighlightIndex, highlightModeEnabled,
     users, videoId, chapterData, currentChapter, flipForGold,
     videos as videosSignal, currentVideoSource, cabFilter, dataLastModified,
+    wasmAnnotator, gameRepo, skillEnabled, wasmVersion, wasmStatus, activeSourceKey,
 } from '../state';
+import { KQAnnotator } from '../wasm/annotator';
+import { DEFAULT_REPO_URL, GameRepoClient } from '../wasm/kqpClient';
+import { buildChapterDataFromKQE2, hydrateActiveChapter, rescoreChaptersForSkillToggle } from '../wasm/chapterHydrator';
+import type { WasmChapter } from '../wasm/chapterHydrator';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 
 import { MapOverlay } from './MapOverlay';
@@ -76,21 +81,35 @@ export function App() {
     const _vs = videosSignal.value;
     const _cabFilter = cabFilter.value;
     const _dlm = dataLastModified.value;
+    const _ann = wasmAnnotator.value;
+    const _repo = gameRepo.value;
+    const _skill = skillEnabled.value;
+    const _wv = wasmVersion.value;
+    const _wstat = wasmStatus.value;
+    const _srcKey = activeSourceKey.value;
+    void _wv; // subscribe to WASM re-hydration updates
+
+    const [loadingSource, setLoadingSource] = useState(false);
 
     // Derived values (replace useState that was manually synced)
     const teamToggleText = _ft === null ? 'Team: Auto' : _ft === 'blue' ? 'Team: Blue' : 'Team: Gold';
     const highlightBtnText = _hme ? 'Stop' : 'Auto HL';
     const mHighlightBtnText = _hme ? 'Stop' : 'Auto';
+    const isWasmMode = Boolean(_chs.length > 0 && (_chs[0] as WasmChapter)._wasm);
 
     const overlayRef = useRef<HTMLDivElement>(null);
     const initialized = useRef(false);
 
     // --- Load chapters from JSON data ---
-    const loadChaptersFromJSON = useCallback((data: ChapterData) => {
+    const loadChaptersFromJSON = useCallback((
+        data: ChapterData,
+        opts: { initialGameId?: number; autoSelectPlayerId?: string; cueVideo?: boolean } = {},
+    ) => {
         chapterData.value = data;
         chapters.value = data.chapters || [];
         users.value = data.users || {};
         videoId.value = data.video_id || null;
+        cabFilter.value = null;
 
         // Multi-video support
         videosSignal.value = data.videos || {};
@@ -101,6 +120,8 @@ export function App() {
             if (!data.video_id && data.videos![firstKey].video_id) {
                 videoId.value = data.videos![firstKey].video_id;
             }
+        } else {
+            currentVideoSource.value = null;
         }
 
         const flatKills: typeof queenKills.value = [];
@@ -114,15 +135,40 @@ export function App() {
         flatKills.sort((a, b) => a.time - b.time);
         queenKills.value = flatKills;
 
-        currentChapterIndex.value = -1;
+        // Pick initial chapter index (prefer ?game= target or chapter 0)
+        let initIdx = (data.chapters || []).length > 0 ? 0 : -1;
+        if (opts.initialGameId) {
+            const foundIdx = (data.chapters || []).findIndex(ch => ch.game_id === opts.initialGameId);
+            if (foundIdx >= 0) initIdx = foundIdx;
+        }
+        currentChapterIndex.value = initIdx;
         lastHighlightIndex.value = -1;
 
-        // Handle ?player= URL param
+        // Hydrate initial chapter immediately in WASM so panels are populated on first paint
+        if (initIdx >= 0 && wasmAnnotator.value) {
+            const ch0 = data.chapters[initIdx];
+            hydrateActiveChapter(ch0, wasmAnnotator.value, skillEnabled.value);
+            currentTime.value = ch0.start_time;
+            if (ch0.video_source && data.videos?.[ch0.video_source]) {
+                currentVideoSource.value = ch0.video_source;
+                videoId.value = data.videos[ch0.video_source].video_id;
+            }
+            wasmVersion.value++;
+        }
+
+        // Handle player selection (?player= or player source)
         const urlParams = new URLSearchParams(window.location.search);
-        const playerParam = urlParams.get('player');
+        const playerParam = opts.autoSelectPlayerId || urlParams.get('player');
         if (playerParam && data.users && data.users[playerParam]) {
             selectedUserId.value = playerParam;
             favoriteTeam.value = null;
+            selectedPosition.value = null;
+            if (initIdx >= 0) {
+                const pos = getUserPositionInChapter(playerParam, data.chapters[initIdx]);
+                selectedPosition.value = pos ? String(pos) : null;
+            }
+        } else {
+            selectedUserId.value = null;
             selectedPosition.value = null;
         }
 
@@ -131,12 +177,98 @@ export function App() {
 
         console.log(`Loaded ${(data.chapters || []).length} chapters with ${flatKills.length} queen kills and ${Object.keys(data.users || {}).length} users`);
 
-        // Initialize YouTube player if API is ready
-        initializePlayer({
-            onReady: onPlayerReady,
-            onStateChange: onPlayerStateChange,
-        });
+        // Switch YouTube video if player is already initialized, otherwise initialize it
+        const p = ytPlayer.value;
+        if (p && opts.cueVideo && videoId.value) {
+            const targetStart = initIdx >= 0 ? data.chapters[initIdx].start_time : 0;
+            if (p.cueVideoById) {
+                p.cueVideoById(videoId.value, targetStart);
+            } else {
+                p.loadVideoById(videoId.value, targetStart);
+            }
+            currentTime.value = targetStart;
+        } else {
+            initializePlayer({
+                onReady: onPlayerReady,
+                onStateChange: onPlayerStateChange,
+            });
+        }
     }, []);
+
+    // --- Load a WASM or pre-baked source by key ---
+    const loadSourceByKey = useCallback(async (
+        key: string,
+        opts: { repo?: GameRepoClient; ann?: KQAnnotator; initialGameId?: number; cueVideo?: boolean } = {},
+    ) => {
+        setLoadingSource(true);
+        activeSourceKey.value = key;
+        try {
+            if (key.startsWith('json:')) {
+                const url = key.slice(5);
+                wasmStatus.value = null;
+                const result = await fetchJSON<ChapterData>(url);
+                dataLastModified.value = result.lastModified;
+                loadChaptersFromJSON(result.data, { initialGameId: opts.initialGameId, cueVideo: opts.cueVideo });
+                return;
+            }
+
+            const repo = opts.repo || gameRepo.value;
+            const ann = opts.ann || wasmAnnotator.value;
+            if (!repo || !ann) return;
+
+            let rawGames;
+            let stats;
+            let preserveOrder = false;
+            let includeTournInTitle = false;
+            let autoSelectPlayerId: string | undefined;
+
+            if (key === 'kq50-finals') {
+                const res = await repo.fetchFeaturedVideoGames({ calibratedOnly: true });
+                rawGames = res.games;
+                stats = res.stats;
+                preserveOrder = true;
+            } else if (key === 'featured') {
+                const res = await repo.fetchFeaturedVideoGames();
+                rawGames = res.games;
+                stats = res.stats;
+                preserveOrder = true;
+                includeTournInTitle = true;
+            } else if (key.startsWith('t:')) {
+                const tIdx = parseInt(key.slice(2), 10);
+                const res = await repo.fetchTournamentGames(tIdx);
+                rawGames = res.games;
+                stats = res.stats;
+            } else if (key.startsWith('p:')) {
+                const pIdx = parseInt(key.slice(2), 10);
+                const res = await repo.scanPlayer(pIdx);
+                rawGames = res.games;
+                stats = res.stats;
+                includeTournInTitle = true;
+                autoSelectPlayerId = `p${pIdx}`;
+            } else {
+                return;
+            }
+
+            const built = buildChapterDataFromKQE2(rawGames, repo, ann, {
+                skillEnabled: skillEnabled.value,
+                preserveOrder,
+                includeTournInTitle,
+            });
+            dataLastModified.value = null;
+            const kb = (stats.bytesFetched / 1024).toFixed(stats.bytesFetched >= 100000 ? 0 : 1);
+            wasmStatus.value = `WASM cb56 · ${built.data.chapters.length} vid games · ${kb} KB (${stats.httpRequests} GET) · ${built.wasmMs.toFixed(1)} ms`;
+            loadChaptersFromJSON(built.data, {
+                initialGameId: opts.initialGameId,
+                autoSelectPlayerId,
+                cueVideo: opts.cueVideo,
+            });
+        } catch (err) {
+            console.error(`Failed to load source ${key}:`, err);
+            wasmStatus.value = `Load failed: ${(err as Error).message}`;
+        } finally {
+            setLoadingSource(false);
+        }
+    }, [loadChaptersFromJSON]);
 
     // --- YouTube callbacks ---
     function onPlayerReady(_event: YT.PlayerEvent) {
@@ -154,9 +286,18 @@ export function App() {
                     seekTo(chapters.value[idx].start_time + parseFloat(tParam));
                 }
                 console.log(`URL nav: game ${gid} (chapter ${idx})`);
+                return;
             }
         } else if (tParam) {
             seekTo(parseFloat(tParam));
+            return;
+        }
+
+        // If the first chapter starts far into a long VOD (e.g. KQ50 Finals at 5:29:49), cue there automatically
+        const chs = chapters.value;
+        const initIdx = currentChapterIndex.value >= 0 ? currentChapterIndex.value : 0;
+        if (chs[initIdx] && chs[initIdx].start_time > 60) {
+            seekTo(chs[initIdx].start_time);
         }
     }
 
@@ -177,14 +318,83 @@ export function App() {
         setupYouTubeAPI({ onReady: onPlayerReady, onStateChange: onPlayerStateChange });
 
         const urlParams = new URLSearchParams(window.location.search);
-        const chaptersUrl = urlParams.get('chapters') || 'chapters/league_nights/sf-2026-02-24.json.gz';
-        fetchJSON<ChapterData>(chaptersUrl)
-            .then(result => {
-                dataLastModified.value = result.lastModified;
-                loadChaptersFromJSON(result.data);
-            })
-            .catch(err => console.log(`Failed to load ${chaptersUrl}: ${err.message}`));
-    }, [loadChaptersFromJSON]);
+        const chaptersUrl = urlParams.get('chapters');
+        const repoUrl = urlParams.get('repo') || DEFAULT_REPO_URL;
+
+        // Always boot WASM engine + game index in background so source picker works even from ?chapters=
+        const wasmBoot = Promise.all([
+            KQAnnotator.fromUrl('kq_annotator_cb56_i16.wasm'),
+            GameRepoClient.open(repoUrl),
+        ]).then(([ann, repo]) => {
+            wasmAnnotator.value = ann;
+            gameRepo.value = repo;
+            return { ann, repo };
+        });
+
+        if (chaptersUrl) {
+            loadSourceByKey(`json:${chaptersUrl}`);
+            wasmBoot.catch(err => console.warn('Background WASM init skipped:', err));
+            return;
+        }
+
+        wasmStatus.value = 'Loading WASM cb56 & 2026 game index...';
+        wasmBoot.then(async ({ ann, repo }) => {
+            const gameParam = urlParams.get('game');
+            const tidParam = urlParams.get('tid');
+            const playerIdxParam = urlParams.get('player_idx');
+            const sourceParam = urlParams.get('source');
+
+            if (gameParam) {
+                const gid = parseInt(gameParam, 10);
+                const loc = repo.findGameLocation(gid);
+                if (loc) {
+                    const isCalibrated = repo.featured.videos.some(v => v.game_id === gid && v.calibrated);
+                    await loadSourceByKey(isCalibrated ? 'kq50-finals' : `t:${loc.tIdx}`, {
+                        repo, ann, initialGameId: gid,
+                    });
+                    return;
+                }
+            }
+            if (tidParam) {
+                const tIdx = repo.index.tournaments.findIndex(t => String(t.id) === tidParam);
+                if (tIdx >= 0) {
+                    await loadSourceByKey(`t:${tIdx}`, { repo, ann });
+                    return;
+                }
+            }
+            if (playerIdxParam) {
+                const pIdx = parseInt(playerIdxParam, 10);
+                if (pIdx >= 0 && pIdx < repo.index.players.length) {
+                    await loadSourceByKey(`p:${pIdx}`, { repo, ann });
+                    return;
+                }
+            }
+            if (sourceParam === 'featured') {
+                await loadSourceByKey('featured', { repo, ann });
+                return;
+            }
+            // Default: KQ50 Finals (15 calibrated video games, ~55 KB, live browser WASM cb56)
+            await loadSourceByKey('kq50-finals', { repo, ann });
+        }).catch(err => {
+            console.warn('WASM/repo init failed, falling back to bundled kq50-finals JSON:', err);
+            loadSourceByKey('json:chapters/tournaments/kq50-finals.json.gz');
+        });
+    }, [loadSourceByKey]);
+
+    // --- Hydrate active chapter on-demand in WASM (~10 ms once per game) ---
+    useEffect(() => {
+        if (_ci < 0 || !_ann) return;
+        const ch = chapters.value[_ci];
+        if (!ch) return;
+        const didHydrate = hydrateActiveChapter(ch, _ann, _skill);
+        if (didHydrate) {
+            const wch = ch as WasmChapter;
+            if (wch._wasm) {
+                console.log(`WASM hydrated game #${ch.game_id} (${ch.model_timelines?.cb56?.length || 0} frames + Why + CF) in ${wch._wasm.wasmMs.toFixed(1)} ms`);
+            }
+            wasmVersion.value++;
+        }
+    }, [_ci, _ann, _skill]);
 
     // --- 500ms polling interval for time + chapter tracking ---
     useEffect(() => {
@@ -275,6 +485,22 @@ export function App() {
         if (favoriteTeam.value === null) favoriteTeam.value = 'blue';
         else if (favoriteTeam.value === 'blue') favoriteTeam.value = 'gold';
         else favoriteTeam.value = null;
+    }
+
+    // --- Skill (cb56) live WASM toggle ---
+    function toggleSkill() {
+        const next = !skillEnabled.value;
+        skillEnabled.value = next;
+        const repo = gameRepo.value;
+        const ann = wasmAnnotator.value;
+        if (repo && ann && isWasmMode) {
+            const ms = rescoreChaptersForSkillToggle(
+                chapters.value, repo, ann, next, currentChapterIndex.value,
+            );
+            recomputeHighlights();
+            wasmVersion.value++;
+            wasmStatus.value = `WASM cb56 (${next ? 'skill ON' : 'skill OFF'}) · ${chapters.value.length} games rescored in ${ms.toFixed(1)} ms`;
+        }
     }
 
     // --- Player/Position selection ---
@@ -407,6 +633,23 @@ export function App() {
             .sort((a, b) => a[1].name.toLowerCase().localeCompare(b[1].name.toLowerCase()));
     }, [_us]);
 
+    const videoTournaments = useMemo(() => {
+        if (!_repo) return [];
+        return _repo.index.tournaments
+            .map((t, idx) => ({ t, idx }))
+            .filter(({ t }) => (t.n_videos || 0) > 0)
+            .sort((a, b) => (b.t.n_videos || 0) - (a.t.n_videos || 0));
+    }, [_repo]);
+
+    const videoPlayers = useMemo(() => {
+        if (!_repo) return [];
+        return _repo.index.players
+            .map((p, idx) => ({ p, idx }))
+            .filter(({ p }) => (p.n_videos || 0) > 0)
+            .sort((a, b) => (b.p.n_videos || 0) - (a.p.n_videos || 0))
+            .slice(0, 35);
+    }, [_repo]);
+
     return (
         <>
             <div class="container">
@@ -437,6 +680,13 @@ export function App() {
                                 title="Auto-play highlights (A)"
                             >{highlightBtnText}</button>
                             <button onClick={cycleTeamToggle} title="Toggle team perspective (T)">{teamToggleText}</button>
+                            {isWasmMode && (
+                                <button
+                                    class={`skill-toggle-btn${_skill ? ' active' : ''}`}
+                                    onClick={toggleSkill}
+                                    title="Toggle pregame player skill ratings in browser WASM cb56 model"
+                                >{_skill ? '\u2605 Skill: ON' : '\u2606 Skill: OFF'}</button>
+                            )}
                             <button onClick={() => setHideOverlay(!hideOverlay)} title="Toggle map overlay (O)">{hideOverlay ? 'Overlay: Off' : 'Overlay: On'}</button>
                             <button
                                 onClick={handleCalibrateClick}
@@ -496,8 +746,51 @@ export function App() {
 
                 <div class="chapter-sidebar">
                     <div class="sidebar-header">
-                        <h2>Chapters</h2>
-                        {_dlm && (
+                        <div class="sidebar-title-row">
+                            <h2>Chapters</h2>
+                            {isWasmMode && <span class="wasm-pill" title="All win probabilities, counterfactuals & Why attributions computed live in browser WASM">WASM cb56</span>}
+                        </div>
+                        <div class="source-picker">
+                            <select
+                                value={_srcKey}
+                                disabled={loadingSource}
+                                onChange={(e) => {
+                                    const val = (e.target as HTMLSelectElement).value;
+                                    loadSourceByKey(val, { cueVideo: true });
+                                }}
+                                title="Choose a tournament, spotlight playlist, frequent player (computed in browser WASM), or pre-baked JSON"
+                            >
+                                <option value="kq50-finals">{'\uD83C\uDFC6'} KQ50 Finals (15 calibrated · WASM)</option>
+                                <option value="featured">{'\u2728'} Spotlight Video Games ({_repo?.featured.videos.length || 69} games · 19 tourns)</option>
+                                {videoTournaments.length > 0 && (
+                                    <optgroup label={`2026 Tournaments with Video (${videoTournaments.length})`}>
+                                        {videoTournaments.map(({ t, idx }) => (
+                                            <option key={`t:${idx}`} value={`t:${idx}`}>
+                                                {t.name} ({t.n_videos} vids{t.n_rated ? ` · ${t.n_rated}\u2605` : ''})
+                                            </option>
+                                        ))}
+                                    </optgroup>
+                                )}
+                                {videoPlayers.length > 0 && (
+                                    <optgroup label="Frequent Players with Video (Top 35)">
+                                        {videoPlayers.map(({ p, idx }) => (
+                                            <option key={`p:${idx}`} value={`p:${idx}`}>
+                                                {p.name} ({p.n_videos} vids)
+                                            </option>
+                                        ))}
+                                    </optgroup>
+                                )}
+                                <optgroup label="Pre-baked JSON (Python)">
+                                    <option value="json:chapters/tournaments/kq50-finals.json.gz">KQ50 Finals (pre-baked EBM · 1.59 MB)</option>
+                                    <option value="json:chapters/league_nights/sf-2026-02-24.json.gz">SF League Night 2026-02-24 (2.85 MB)</option>
+                                    <option value="json:chapters/tournaments/842.json.gz">Tournament 842 (pre-baked)</option>
+                                </optgroup>
+                            </select>
+                        </div>
+                        {_wstat && (
+                            <div class="wasm-status-line">{loadingSource ? 'Loading...' : _wstat}</div>
+                        )}
+                        {_dlm && !_wstat && (
                             <div style="font-size:0.75em;color:#888;margin-bottom:4px;">
                                 Data: {formatDataAge(_dlm)}
                             </div>

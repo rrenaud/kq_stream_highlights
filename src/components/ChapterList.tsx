@@ -1,4 +1,5 @@
 import type { Chapter, VideoSource } from '../types';
+import type { WasmChapter } from '../wasm/chapterHydrator';
 import { formatTime, isGoldTeam, getChapterPosition } from '../utils';
 import { calculateKD, calculateNetWinProb } from '../highlights';
 import { WinProbPlot } from './WinProbPlot';
@@ -45,6 +46,9 @@ export function ChapterList({ chapters, currentChapterIndex, selectedPosition, s
                     }
                 }
 
+                const skill = (ch as WasmChapter).skill;
+                const skillPct = skill ? Math.round((1 / (1 + Math.exp(-skill[0]))) * 100) : null;
+
                 return (
                     <div
                         key={ch.game_id}
@@ -69,6 +73,11 @@ export function ChapterList({ chapters, currentChapterIndex, selectedPosition, s
                         <div class="chapter-meta">
                             <span class={`winner ${ch.winner}`}>{ch.winner}</span> {ch.win_condition}
                             &nbsp;|&nbsp; {formatTime(ch.duration)}
+                            {skillPct !== null && (
+                                <span class="skill-badge" title={`Pregame skill: Blue ${skillPct}% (${skill![1]}/10 rated seats)`}>
+                                    {' '}· {'\u2605'} {skillPct >= 50 ? `B${skillPct}%` : `G${100 - skillPct}%`}
+                                </span>
+                            )}
                             {stats && (
                                 <span>
                                     &nbsp;|&nbsp; <span class="kd-stats">{stats.kd.kills}/{stats.kd.deaths}</span>

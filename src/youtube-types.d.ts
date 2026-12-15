@@ -10,6 +10,7 @@ declare global {
             pauseVideo(): void;
             seekTo(seconds: number, allowSeekAhead: boolean): void;
             loadVideoById(videoId: string, startSeconds?: number): void;
+            cueVideoById?(videoId: string, startSeconds?: number): void;
             getCurrentTime(): number;
             getDuration(): number;
             getPlayerState(): number;

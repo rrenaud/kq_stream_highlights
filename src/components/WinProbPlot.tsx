@@ -63,11 +63,32 @@ export function WinProbPlot({ ch, index, selectedPosition, selectedUserId, favor
         return segs;
     }
 
+    function buildDashedSegments(timeline: TimelinePoint[], keyPrefix: string): preact.JSX.Element[] {
+        const pts: string[] = [];
+        for (let i = 0; i < timeline.length; i++) {
+            const pt = timeline[i];
+            const x = padding + ((pt.t - startTime) / duration) * (width - 2 * padding);
+            const p = flipForGold ? (1 - pt.p) : pt.p;
+            const y = height - padding - (p * (height - 2 * padding));
+            pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+        }
+        return [
+            <polyline key={`${keyPrefix}-dash`} points={pts.join(' ')} fill="none"
+                stroke="rgba(255,255,255,0.42)" stroke-width="1.2" stroke-dasharray="3,2" />
+        ];
+    }
+
     let segments: preact.JSX.Element[] = [];
 
     if (hasModels) {
         const modelNames = Object.keys(ch.model_timelines!);
-        modelNames.forEach((name) => {
+        // Draw dashed reference curve(s) behind primary colored curve(s)
+        modelNames.filter(n => n.endsWith('_noskill')).forEach((name) => {
+            const timeline = ch.model_timelines![name];
+            if (!timeline || timeline.length < 2) return;
+            segments = segments.concat(buildDashedSegments(timeline, name));
+        });
+        modelNames.filter(n => !n.endsWith('_noskill')).forEach((name) => {
             const timeline = ch.model_timelines![name];
             if (!timeline || timeline.length < 2) return;
             segments = segments.concat(buildColoredSegments(timeline, name));
