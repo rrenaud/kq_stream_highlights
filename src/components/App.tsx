@@ -14,7 +14,7 @@ import {
     playerHighlights, playerHighlightCount, playerLowlightCount, lastHighlightIndex, highlightModeEnabled,
     users, videoId, chapterData, currentChapter, flipForGold,
     videos as videosSignal, currentVideoSource, cabFilter, dataLastModified,
-    wasmAnnotator, gameRepo, skillEnabled, wasmVersion, wasmStatus, activeSourceKey,
+    wasmAnnotator, gameRepo, skillEnabled, teamPriorAllowed, wasmVersion, wasmStatus, activeSourceKey,
 } from '../state';
 import { KQAnnotator } from '../wasm/annotator';
 import { DEFAULT_REPO_URL, GameRepoClient } from '../wasm/kqpClient';
@@ -680,7 +680,7 @@ export function App() {
                                 title="Auto-play highlights (A)"
                             >{highlightBtnText}</button>
                             <button onClick={cycleTeamToggle} title="Toggle team perspective (T)">{teamToggleText}</button>
-                            {isWasmMode && (
+                            {isWasmMode && teamPriorAllowed && (
                                 <button
                                     class={`skill-toggle-btn${_skill ? ' active' : ''}`}
                                     onClick={toggleSkill}

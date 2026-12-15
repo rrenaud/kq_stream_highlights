@@ -3,6 +3,7 @@ import type { WasmChapter } from '../wasm/chapterHydrator';
 import { formatTime, isGoldTeam, getChapterPosition } from '../utils';
 import { calculateKD, calculateNetWinProb } from '../highlights';
 import { WinProbPlot } from './WinProbPlot';
+import { skillEnabled } from '../state';
 
 interface ChapterListProps {
     chapters: Chapter[];
@@ -46,7 +47,7 @@ export function ChapterList({ chapters, currentChapterIndex, selectedPosition, s
                     }
                 }
 
-                const skill = (ch as WasmChapter).skill;
+                const skill = skillEnabled.value ? (ch as WasmChapter).skill : null;
                 const skillPct = skill ? Math.round((1 / (1 + Math.exp(-skill[0]))) * 100) : null;
 
                 return (

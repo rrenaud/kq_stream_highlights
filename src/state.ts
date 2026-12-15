@@ -41,7 +41,11 @@ export const cabFilter = signal<string | null>(null);
 // In-browser WASM engine & KQP game-index state
 export const wasmAnnotator = signal<KQAnnotator | null>(null);
 export const gameRepo = signal<GameRepoClient | null>(null);
-export const skillEnabled = signal(true);
+// Team prior (pregame player-skill ratings fed to cb56) is opt-in: off and hidden from the UI
+// unless the page is opened with ?team_prior=1, which turns it on and shows its toggle.
+export const teamPriorAllowed = typeof window !== 'undefined'
+    && new URLSearchParams(window.location.search).get('team_prior') === '1';
+export const skillEnabled = signal(teamPriorAllowed);
 export const wasmVersion = signal(0);
 export const wasmStatus = signal<string | null>(null);
 export const activeSourceKey = signal<string>('featured');
