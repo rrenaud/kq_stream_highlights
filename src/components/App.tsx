@@ -499,7 +499,7 @@ export function App() {
             );
             recomputeHighlights();
             wasmVersion.value++;
-            wasmStatus.value = `WASM cb56 (${next ? 'skill ON' : 'skill OFF'}) · ${chapters.value.length} games rescored in ${ms.toFixed(1)} ms`;
+            wasmStatus.value = `WASM cb56 (${next ? 'team prior ON' : 'team prior OFF'}) · ${chapters.value.length} games rescored in ${ms.toFixed(1)} ms`;
         }
     }
 
@@ -684,8 +684,8 @@ export function App() {
                                 <button
                                     class={`skill-toggle-btn${_skill ? ' active' : ''}`}
                                     onClick={toggleSkill}
-                                    title="Toggle pregame player skill ratings in browser WASM cb56 model"
-                                >{_skill ? '\u2605 Skill: ON' : '\u2606 Skill: OFF'}</button>
+                                    title="Team prior: pregame win odds from the players' skill ratings (KQTrueSkill), folded into the cb56 model. Off = in-game state only."
+                                >{_skill ? '\u2605 Team prior: ON' : '\u2606 Team prior: OFF'}</button>
                             )}
                             <button onClick={() => setHideOverlay(!hideOverlay)} title="Toggle map overlay (O)">{hideOverlay ? 'Overlay: Off' : 'Overlay: On'}</button>
                             <button

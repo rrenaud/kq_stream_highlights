@@ -44,7 +44,7 @@ const BASE_CONCEPTS: Concept[] = [
 ];
 
 const SKILL_CONCEPT: Concept = {
-    key: 'skill', label: 'Pregame skill', hint: 'Pre-game player skill ratings (cb56 WASM)',
+    key: 'skill', label: 'Team prior', hint: 'Pregame edge from the players\' skill ratings (KQTrueSkill)',
     groups: ['skill'],
 };
 

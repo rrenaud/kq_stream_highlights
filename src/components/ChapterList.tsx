@@ -74,7 +74,7 @@ export function ChapterList({ chapters, currentChapterIndex, selectedPosition, s
                             <span class={`winner ${ch.winner}`}>{ch.winner}</span> {ch.win_condition}
                             &nbsp;|&nbsp; {formatTime(ch.duration)}
                             {skillPct !== null && (
-                                <span class="skill-badge" title={`Pregame skill: Blue ${skillPct}% (${skill![1]}/10 rated seats)`}>
+                                <span class="skill-badge" title={`Team prior: Blue ${skillPct}% before the game, from player ratings (${skill![1]}/10 rated seats)`}>
                                     {' '}· {'\u2605'} {skillPct >= 50 ? `B${skillPct}%` : `G${100 - skillPct}%`}
                                 </span>
                             )}
