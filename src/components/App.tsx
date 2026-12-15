@@ -784,6 +784,7 @@ export function App() {
                                     <option value="json:chapters/tournaments/kq50-finals.json.gz">KQ50 Finals (pre-baked EBM · 1.59 MB)</option>
                                     <option value="json:chapters/league_nights/sf-2026-02-24.json.gz">SF League Night 2026-02-24 (2.85 MB)</option>
                                     <option value="json:chapters/tournaments/842.json.gz">Tournament 842 (pre-baked)</option>
+                                    <option value="json:chapters/favorites/master-joe.json.gz">Master Joe's favorites (BB5 + Spring Queening '24)</option>
                                 </optgroup>
                             </select>
                         </div>
