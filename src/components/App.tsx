@@ -105,6 +105,18 @@ export function App() {
         data: ChapterData,
         opts: { initialGameId?: number; autoSelectPlayerId?: string; cueVideo?: boolean } = {},
     ) => {
+        // Pre-baked files may carry the team prior (cb56 + cb56_noskill, see bake_cb56_team_prior.py).
+        // Without ?team_prior=1, show the no-prior curve as the model and drop the prior entirely.
+        if (!skillEnabled.value) {
+            for (const ch of (data.chapters || []) as WasmChapter[]) {
+                const ns = ch.model_timelines?.cb56_noskill;
+                if (ns) {
+                    ch.model_timelines!.cb56 = ns;
+                    delete ch.model_timelines!.cb56_noskill;
+                }
+                delete ch.skill;
+            }
+        }
         chapterData.value = data;
         chapters.value = data.chapters || [];
         users.value = data.users || {};
