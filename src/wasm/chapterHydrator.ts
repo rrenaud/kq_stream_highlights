@@ -11,7 +11,7 @@ import type {
     VideoSource,
 } from '../types';
 import { KQAnnotator } from './annotator';
-import { GameRepoClient, KQE2Game, MAP_NAMES, WIN_COND_NAMES } from './kqpClient';
+import { GameRepoClient, KQE2Game, MAP_NAMES, WIN_COND_NAMES, decodeKQE2Block, gunzipBytes } from './kqpClient';
 
 // Known calibrated screen transforms by YouTube video_id
 const CALIBRATED_TRANSFORMS: Record<string, AffineTransform> = {
@@ -311,6 +311,56 @@ export function buildChapterDataFromKQE2(
         wasmMs: performance.now() - t0,
         totalGamesInSource: rawGames.length,
     };
+}
+
+/**
+ * Pre-baked chapter files can carry a KQE2 block of their games' events (`data.kqe2`). Replay those games in the
+ * cb56 WASM so they get the full live display (team-prior toggle, Why panel, counterfactual grids), keeping the
+ * file's own titles, teams, sets and video sources. Chapters without a game in the block keep their baked data.
+ * Returns how many chapters were attached; on any failure the file is left as baked.
+ */
+export async function attachKQE2ToChapters(
+    data: ChapterData,
+    annotator: KQAnnotator,
+    skillEnabled: boolean,
+): Promise<number> {
+    if (!data.kqe2) return 0;
+    const resp = await fetch(data.kqe2);
+    if (!resp.ok) throw new Error(`KQE2 fetch ${data.kqe2}: HTTP ${resp.status}`);
+    // Some servers send .gz with Content-Encoding: gzip and the browser has already inflated it.
+    const raw = new Uint8Array(await resp.arrayBuffer());
+    const games = decodeKQE2Block(raw[0] === 0x1f && raw[1] === 0x8b ? await gunzipBytes(raw) : raw);
+    const byId = new Map(games.map((g) => [g.game_id, g]));
+    // These games aren't in the index: no tournament, team or player tables to look names up in.
+    const noIndex = { index: { tournaments: [], players: [] } } as unknown as GameRepoClient;
+    let n = 0;
+    data.chapters = data.chapters.map((ch) => {
+        const game = byId.get(ch.game_id);
+        if (!game) return ch;
+        // Baked start_time is 1 s before gamestart (run_kquity.py); the WASM path keys time 0 to gamestart.
+        const gameStart = roundN(ch.start_time + 1, 2);
+        const label = (ch.video_source && data.videos?.[ch.video_source]?.label) || '';
+        game.video = [ch.video_source || data.video_id || '', gameStart, label] as KQE2Game['video'];
+        game.skill = ((ch as WasmChapter).skill ?? null) as KQE2Game['skill'];
+        const live = buildLightweightChapter(game, noIndex, annotator, skillEnabled,
+            ch.set_number, ch.is_set_start, ch.video_source || '', false);
+        n++;
+        return {
+            ...ch,
+            start_time: live.start_time,
+            end_time: live.end_time,
+            duration: live.duration,
+            queen_kills: live.queen_kills,
+            player_events: live.player_events,
+            kill_events: live.kill_events,
+            win_timeline: live.win_timeline,
+            model_timelines: live.model_timelines,
+            gold_on_left: live.gold_on_left,
+            skill: live.skill,
+            _wasm: live._wasm,
+        } as WasmChapter;
+    });
+    return n;
 }
 
 /**

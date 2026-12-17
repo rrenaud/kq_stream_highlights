@@ -100,6 +100,9 @@ export interface ChapterData {
     users: Record<string, UserInfo>;
     game_transform?: AffineTransform;
     videos?: Record<string, VideoSource>;
+    /** Pre-baked files only: URL (relative to this file) of a gzipped KQE2 block with these games' events (bake_cb56_team_prior.py),
+     *  so the viewer can replay them in the cb56 WASM like games from the index. */
+    kqe2?: string;
 }
 
 export interface FlatQueenKill {

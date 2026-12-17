@@ -18,7 +18,7 @@ import {
 } from '../state';
 import { KQAnnotator } from '../wasm/annotator';
 import { DEFAULT_REPO_URL, GameRepoClient } from '../wasm/kqpClient';
-import { buildChapterDataFromKQE2, hydrateActiveChapter, rescoreChaptersForSkillToggle } from '../wasm/chapterHydrator';
+import { attachKQE2ToChapters, buildChapterDataFromKQE2, hydrateActiveChapter, rescoreChaptersForSkillToggle } from '../wasm/chapterHydrator';
 import type { WasmChapter } from '../wasm/chapterHydrator';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 
@@ -29,6 +29,10 @@ import { KeyboardHints } from './KeyboardHints';
 import { SnailBar } from './SnailBar';
 import { PiecePanel } from './PiecePanel';
 import { WhyPanel } from './WhyPanel';
+
+// Resolves once the cb56 WASM is loaded, whether or not the game index loads (pre-baked files with a
+// KQE2 block need only the annotator).
+let annotatorReady: Promise<KQAnnotator> | null = null;
 
 function formatRelativeTime(dateStr: string): string {
     const diff = Date.now() - new Date(dateStr).getTime();
@@ -95,7 +99,7 @@ export function App() {
     const teamToggleText = _ft === null ? 'Team: Auto' : _ft === 'blue' ? 'Team: Blue' : 'Team: Gold';
     const highlightBtnText = _hme ? 'Stop' : 'Auto HL';
     const mHighlightBtnText = _hme ? 'Stop' : 'Auto';
-    const isWasmMode = Boolean(_chs.length > 0 && (_chs[0] as WasmChapter)._wasm);
+    const isWasmMode = _chs.some((ch) => Boolean((ch as WasmChapter)._wasm));
 
     const overlayRef = useRef<HTMLDivElement>(null);
     const initialized = useRef(false);
@@ -220,6 +224,20 @@ export function App() {
                 wasmStatus.value = null;
                 const result = await fetchJSON<ChapterData>(url);
                 dataLastModified.value = result.lastModified;
+                if (result.data.kqe2) {
+                    // Replay the file's games in the cb56 WASM when it ships their events.
+                    try {
+                        result.data.kqe2 = new URL(result.data.kqe2, new URL(url, window.location.href)).href;
+                        const ann = opts.ann || wasmAnnotator.value || (annotatorReady ? await annotatorReady : null);
+                        if (ann) {
+                            const t0 = performance.now();
+                            const n = await attachKQE2ToChapters(result.data, ann, skillEnabled.value);
+                            wasmStatus.value = `WASM cb56 · ${n} of ${result.data.chapters.length} games replayed in ${(performance.now() - t0).toFixed(1)} ms`;
+                        }
+                    } catch (err) {
+                        console.warn('KQE2 replay skipped, showing baked curves:', err);
+                    }
+                }
                 loadChaptersFromJSON(result.data, { initialGameId: opts.initialGameId, cueVideo: opts.cueVideo });
                 return;
             }
@@ -334,8 +352,11 @@ export function App() {
         const repoUrl = urlParams.get('repo') || DEFAULT_REPO_URL;
 
         // Always boot WASM engine + game index in background so source picker works even from ?chapters=
+        const annBoot = KQAnnotator.fromUrl('kq_annotator_cb56_i16.wasm');
+        annotatorReady = annBoot;
+        annBoot.then((ann) => { if (!wasmAnnotator.value) wasmAnnotator.value = ann; }).catch(() => {});
         const wasmBoot = Promise.all([
-            KQAnnotator.fromUrl('kq_annotator_cb56_i16.wasm'),
+            annBoot,
             GameRepoClient.open(repoUrl),
         ]).then(([ann, repo]) => {
             wasmAnnotator.value = ann;
